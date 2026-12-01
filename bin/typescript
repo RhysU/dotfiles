@@ -4,39 +4,105 @@ set -Ceuo pipefail
 
 usage() {
   cat <<EOF
-Usage: ${0##*/} [-h] COMMAND [ARG...]
+Usage: ${0##*/} [-h] [-c DIR] COMMAND [ARG...]
+       ${0##*/} [-h] [-c DIR] -r TYPESCRIPT
+       ${0##*/} [-h] [-c DIR] -R
 
 Record COMMAND under script(1) and GNU time into a fresh typescript.
 Name it typescript-HOST-SECONDS-HEX, with six random hex digits.
-Head it with the command line and one blank line.
+Head it with the working directory, the command line, and one blank line.
 
 Options:
-  -h    Show this help and exit
+  -c DIR         Run COMMAND within DIR but keep the typescript here
+  -h             Show this help and exit
+  -r TYPESCRIPT  Rerun the directory and command heading TYPESCRIPT
+  -R             Confirm, then -r the typescript here with the newest ctime
+
+Give at most one of -r and -R, and no COMMAND with either.
 EOF
 }
 
-[[ ${1-} != -h ]] || { usage; exit 0; }
+die() { echo >&2 "${0##*/}: $*"; exit 1; }
 
-[[ $# -ge 1 ]] || { echo >&2 "${0##*/}: missing command"; exit 1; }
+# Read a prior header into was and argv.  Pin every byte as one character,
+# so the regex and the eval lexer agree in multibyte locales like GBK.
+unheader() {
+  local LC_ALL=C line word
+  { IFS= read -r was && IFS= read -r line; } <"$1" || die "$1: truncated header"
+  # Match one word of printf %q output.  Eval expands such a word to itself,
+  # or at worst tilde expands it or comments out the rest, never running code.
+  IFS= read -r word <<'EOF'
+(''|\$'([^'\\]|\\.)*'|([^][[:space:][:cntrl:]!"$&'()*,;<>?\\^`{|}]|\\.)+)
+EOF
+  [[ $was =~ ^$word$ ]] || die "$1: unquotable directory in header"
+  [[ $line =~ ^\+(\ $word)+$ ]] || die "$1: unquotable command in header"
+  eval "was=$was; argv=(${line#+})"
+}
+
+# Print the typescript here with the newest ctime.
+newest() {
+  local latest
+  latest=$(find . -maxdepth 1 -type f -name 'typescript-*-*-??????' \
+                -printf '%C@ %f\n' | sort -n | tail -n 1)
+  [[ -n $latest ]] || die "no typescript here"
+  echo "${latest#* }"
+}
+
+dir='' prior='' confirm='' was='' argv=()
+while getopts :c:hr:R opt; do
+  case $opt in
+    c) dir=$OPTARG ;;
+    h) usage; exit 0 ;;
+    r) prior=$OPTARG ;;
+    R) confirm=1 ;;
+    :) die "-$OPTARG requires an argument" ;;
+    *) die "unknown option -$OPTARG" ;;
+  esac
+done
+shift $(( OPTIND - 1 ))
+
+[[ -z $prior || -z $confirm ]] || die "-r and -R conflict"
+[[ -z $confirm ]] || prior=$(newest)
+
+# Recover directory and command from a prior header, deferring to any -c.
+if [[ -n $prior ]]; then
+  (( $# == 0 )) || die "-r and -R take no command"
+  unheader "$prior"
+  set -- "${argv[@]}"
+  dir=${dir:-$was}
+fi
+
+(( $# >= 1 )) || die "missing command"
 
 # Resolve GNU time here, since the shell under script reads time as a keyword.
 time=$(type -P time)
 script=$(type -P script)
-printf -v args ' %q' "$@"
-printf -v cmd 'SHELL=%q exec %q --verbose --%s' "${SHELL-}" "$time" "$args"
+# Quote under the C locale, so %q emits ASCII that parses alike everywhere.
+args=$(LC_ALL=C; printf ' %q' "$@")
+cmd=$(LC_ALL=C; printf 'SHELL=%q exec %q --verbose --%s' \
+      "${SHELL-}" "$time" "$args")
 
 # Linux caps each argument, here the whole command, below 32 pages.
 size=$(LC_ALL=C; echo "${#cmd}")
-(( size < 32 * $(getconf PAGESIZE) )) || { echo >&2 "${0##*/}: command too long"; exit 1; }
+(( size < 32 * $(getconf PAGESIZE) )) || die "command too long"
+
+# Enter DIR now so a bad one fails before any file exists.
+start=$PWD
+CDPATH='' cd -- "${dir:-.}"
+here=$(LC_ALL=C; printf '%q' "$PWD")
+printf -v header '%s\n+%s\n\n' "$here" "$args"
+
+if [[ -n $confirm ]]; then
+  printf >&2 '%s' "$header"
+  read -rp 'Control-C to exit; Enter to continue.'
+fi
 
 host=$(uname -n)
 printf -v now '%(%s)T' -1
 # Draw RANDOM twice, since each draw gives only 15 of the 24 bits.
 hex=$(( (RANDOM << 15 | RANDOM) & 0xFFFFFF ))
-printf -v file 'typescript-%s-%s-%06X' "${host%%.*}" "$now" "$hex"
-
-printf '+%s\n' "$args" >"$file"
-printf '\n' >>"$file"
+printf -v file '%s/typescript-%s-%s-%06X' "$start" "${host%%.*}" "$now" "$hex"
+printf '%s' "$header" >"$file"
 
 # Pin script's shell to bash, which understands the quoting of printf %q.
 SHELL=$BASH exec "$script" --append --return --command "$cmd" -- "$file"
@@ -44,9 +110,10 @@ SHELL=$BASH exec "$script" --append --return --command "$cmd" -- "$file"
 # To properly test, confirm expected behavior against:
 #   -h                  -> usage on stdout, exit 0
 #   (no args)           -> one-line error on stderr, exit 1
-#   echo HI             -> file holds '+ echo HI', a blank line, HI, then time
+#   echo HI             -> file holds $PWD, '+ echo HI', a blank line, HI, time
 #   false               -> recorded, exit 1
 #   grep -h pattern     -> -h reaches grep, not us
+#   -x                  -> unknown option on stderr, exit 1
 #   an argument with a space -> quoted in the header, intact for the command
 #   SHELL=/bin/sh       -> $'...' arguments still reach the command intact
 #   SHELL=/bin/zsh      -> the command sees /bin/zsh, not bash
@@ -56,3 +123,22 @@ SHELL=$BASH exec "$script" --append --return --command "$cmd" -- "$file"
 #   32k small arguments -> one-line error on stderr, exit 1, no file written
 #   multibyte arguments -> counted in bytes, not characters
 #   file already exists -> noclobber refuses, file untouched, exit 1
+#   -c sub pwd          -> header and output show sub, typescript lands here
+#   -c missing pwd      -> cd error on stderr, exit 1, no file written
+#   -c 'a b' pwd        -> header line one quoted, -r recovers it intact
+#   -r TS               -> new typescript, same header, same output
+#   -r TS -c sub        -> recorded command reruns within sub
+#   -r TS echo HI       -> one-line error on stderr, exit 1
+#   -r empty-file       -> truncated header on stderr, exit 1
+#   -r TS, header '+ $(id)' -> unquotable command on stderr, id never runs
+#   -r TS, args $'\n' ' ' '*' '' é -> rerun receives them intact
+#   -r TS, header hiding ` or \ behind a GBK or SJIS lead byte -> refused
+#   -r TS under LC_ALL=zh_CN.GBK -> the command still sees zh_CN.GBK
+#   é under any locale  -> header shows $'\303\251', pure ASCII
+#   $'\x81\x5c' é under GBK -> -r reruns two arguments, not one merged
+#   -r X -R             -> conflict on stderr, exit 1
+#   -R                  -> echoes header, prompts, reruns newest on Enter
+#   -R -h               -> usage, even with no typescript here
+#   -R with no typescript -> one-line error on stderr, exit 1
+#   -R ignores typescript-notes.txt
+#   -R </dev/null       -> read fails at EOF, exit 1, no file written

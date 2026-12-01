@@ -17,6 +17,11 @@ item_fields:
     multidisc: 1 if disctotal > 1 else 0
 lyrics:
     auto: no
+# Query the local musicbrainz-docker mirror.  Skip musicbrainz.org's 1/s limit.
+musicbrainz:
+    host: 127.0.0.1:5000
+    https: no
+    ratelimit: 500
 match:
     preferred:
         countries: ['US', 'XW']
