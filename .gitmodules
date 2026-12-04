@@ -6,3 +6,7 @@
 	path = Stow/c99sh
 	url = https://github.com/RhysU/c99sh
 	branch = master
+[submodule "Stow/vimpager"]
+	path = Stow/vimpager
+	url = https://github.com/rkitover/vimpager
+	branch = master
