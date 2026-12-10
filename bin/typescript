@@ -4,9 +4,9 @@ set -Ceuo pipefail
 
 usage() {
   cat <<EOF
-Usage: ${0##*/} [-h] [-c DIR] COMMAND [ARG...]
-       ${0##*/} [-h] [-c DIR] -r TYPESCRIPT
-       ${0##*/} [-h] [-c DIR] -R
+Usage: ${0##*/} [-h] [-n] [-c DIR] [--] COMMAND [ARG...]
+       ${0##*/} [-h] [-n] [-c DIR] -r TYPESCRIPT
+       ${0##*/} [-h] [-n] [-c DIR] -R
 
 Record COMMAND under script(1) and GNU time into a fresh typescript.
 Name it typescript-HOST-SECONDS-HEX, with six random hex digits.
@@ -15,10 +15,12 @@ Head it with the working directory, the command line, and one blank line.
 Options:
   -c DIR         Run COMMAND within DIR but keep the typescript here
   -h             Show this help and exit
+  -n             Dry run printing equivalent ${0##*/} -c DIR -- COMMAND
   -r TYPESCRIPT  Rerun the directory and command heading TYPESCRIPT
   -R             Confirm, then -r the typescript here with the newest ctime
 
 Give at most one of -r and -R, and no COMMAND with either.
+Pair -n with -R to inspect or edit a rerun before running it.
 EOF
 }
 
@@ -48,11 +50,12 @@ newest() {
   echo "${latest#* }"
 }
 
-dir='' prior='' confirm='' was='' argv=()
-while getopts :c:hr:R opt; do
+dir='' dryrun='' prior='' confirm='' was='' argv=()
+while getopts :c:hnr:R opt; do
   case $opt in
     c) dir=$OPTARG ;;
     h) usage; exit 0 ;;
+    n) dryrun=1 ;;
     r) prior=$OPTARG ;;
     R) confirm=1 ;;
     :) die "-$OPTARG requires an argument" ;;
@@ -91,9 +94,16 @@ start=$PWD
 CDPATH='' cd -- "${dir:-.}"
 here=$(LC_ALL=C; printf '%q' "$PWD")
 printf -v header '%s\n+%s\n\n' "$here" "$args"
+printf -v equiv '%s -c %s --%s\n' "${0##*/}" "$here" "$args"
+
+# Print the equivalent invocation in lieu of recording.
+if [[ -n $dryrun ]]; then
+  printf '%s' "$equiv"
+  exit 0
+fi
 
 if [[ -n $confirm ]]; then
-  printf >&2 '%s' "$header"
+  printf >&2 '%s' "$equiv"
   read -rp 'Control-C to exit; Enter to continue.'
 fi
 
@@ -137,8 +147,14 @@ SHELL=$BASH exec "$script" --append --return --command "$cmd" -- "$file"
 #   é under any locale  -> header shows $'\303\251', pure ASCII
 #   $'\x81\x5c' é under GBK -> -r reruns two arguments, not one merged
 #   -r X -R             -> conflict on stderr, exit 1
-#   -R                  -> echoes header, prompts, reruns newest on Enter
+#   -R                  -> echoes the -n line, prompts, reruns newest on Enter
 #   -R -h               -> usage, even with no typescript here
 #   -R with no typescript -> one-line error on stderr, exit 1
 #   -R ignores typescript-notes.txt
 #   -R </dev/null       -> read fails at EOF, exit 1, no file written
+#   -n echo HI          -> prints 'typescript -c $PWD -- echo HI', no file
+#   -n -c sub -- ls -l  -> prints sub's absolute path after -c, no file
+#   -n -c missing pwd   -> cd error on stderr, exit 1
+#   -nR                 -> prints the rerun without prompting, no file
+#   -nR -c sub          -> prints the rerun within sub
+#   eval of -n output   -> same header as the original typescript
