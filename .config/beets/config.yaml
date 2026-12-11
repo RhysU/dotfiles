@@ -1,6 +1,6 @@
 library: /home/rhys/BeetLibrary.db
 directory: /home/rhys/BeetLibrary
-plugins: bpd chroma duplicates edit fetchart fromfilename inline lastgenre lyrics mbsync musicbrainz play web
+plugins: badfiles bpd chroma duplicates edit embedart fetchart fromfilename ftintitle inline lastgenre lyrics mbsync missing musicbrainz play replaygain scrub unimported web zero
 
 art_filename: albumart
 chroma:
@@ -17,6 +17,24 @@ item_fields:
     multidisc: 1 if disctotal > 1 else 0
 lyrics:
     auto: no
+    sources: [lrclib]
+    synced: yes
+# Final clean-up plugins.  Every hook is off: each runs only when called,
+# never during an import or tag write.  See STATUS.txt for the order.
+badfiles:
+    check_on_import: no
+embedart:
+    auto: no
+ftintitle:
+    auto: no
+replaygain:
+    auto: no
+    backend: ffmpeg
+scrub:
+    auto: no
+zero:
+    auto: no
+    fields: []
 # Query the local musicbrainz-docker mirror.  Skip musicbrainz.org's 1/s limit.
 musicbrainz:
     host: 127.0.0.1:5000
