@@ -3,3 +3,8 @@
 .claude/settings.local.json
 .config/rclone/rclone.conf
 .gitconfig.local
+
+/.ssh/**
+!/.ssh/**/
+!/.ssh/config
+!/.ssh/config.d/**/*.conf
