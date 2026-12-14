@@ -48,10 +48,14 @@ play:
     command: sh -c 'echo "mpg123 keys -- s pause  f next  b restart  , . seek  h help  q quit"; exec mpg123 -C "$@"' mpg123
     raw: yes
 paths:
-    default: $albumartist/$album/%if{$multidisc,$disc-}$track $title
+    default: $albumartist/$album%aunique{}/%if{$multidisc,$disc-}$track $title
     singleton: Singletons/$artist - $title
-    comp: Compilation/$album/%if{$multidisc,$disc-}$track $title
-    albumtype:soundtrack: Soundtracks/$album/%if{$multidisc,$disc-}$track $title
+    comp: Compilation/$album%aunique{}/%if{$multidisc,$disc-}$track $title
+    albumtype:soundtrack: Soundtracks/$album%aunique{}/%if{$multidisc,$disc-}$track $title
+# Tell apart albums that would share a folder, such as CD One and CD Two.
+aunique:
+    keys: albumartist album
+    disambiguators: albumdisambig catalognum year albumtype label
 threaded: yes
 per_disc_numbering: yes
 ui:
