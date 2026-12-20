@@ -1,6 +1,6 @@
 library: /home/rhys/BeetLibrary.db
 directory: /home/rhys/BeetLibrary
-plugins: badfiles bpd chroma duplicates edit embedart fetchart fromfilename ftintitle inline lastgenre lyrics mbsync missing musicbrainz play replaygain scrub unimported web zero
+plugins: badfiles bpd chroma convert duplicates edit embedart fetchart fromfilename ftintitle inline lastgenre lyrics mbsync missing musicbrainz play replaygain scrub unimported web zero
 
 art_filename: albumart
 chroma:
@@ -35,6 +35,16 @@ scrub:
 zero:
     auto: no
     fields: []
+# Encode CD rips to LAME V0 MP3 on import.
+# Leave lossy files untouched, so existing MP3s pass through as they are.
+convert:
+    auto: yes
+    format: mp3
+    never_convert_lossy_files: yes
+    formats:
+        mp3:
+            command: ffmpeg -i $source -y -vn -codec:a libmp3lame -q:a 0 $dest
+            extension: mp3
 # Query the local musicbrainz-docker mirror.  Skip musicbrainz.org's 1/s limit.
 musicbrainz:
     host: 127.0.0.1:5000
