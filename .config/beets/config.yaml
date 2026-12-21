@@ -28,7 +28,7 @@ embedart:
     ifempty: no
 # Take art only from the Cover Art Archive, by release ID: a true match.
 fetchart:
-    sources: coverart
+    sources: [coverart]
 ftintitle:
     auto: no
     keep_in_artist: yes
