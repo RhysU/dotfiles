@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Copy files with rsync, reporting progress across the whole transfer
+set -euo pipefail
+
+usage() {
+  cat <<EOF
+Usage: ${0##*/} [-h] [RSYNC_ARG...] SOURCE... DEST
+
+Copy SOURCE to DEST with rsync, reporting overall progress and ETA.
+Scan the full tree first, so the percentage holds steady.
+Keep partial files, so rerunning resumes an interrupted transfer.
+
+Options:
+  -h    Show this help and exit
+EOF
+}
+
+[[ ${1-} != -h ]] || { usage; exit 0; }
+
+[[ $# -ge 2 ]] || { echo >&2 "${0##*/}: need a source and a destination"; exit 1; }
+
+exec rsync -aP -h --info=progress2,stats2,flist2 --no-inc-recursive "$@"
+
+# To properly test, confirm expected behavior against:
+#   -h                  -> usage on stdout, exit 0
+#   fewer than two args -> one-line error on stderr, exit 1
+#   a directory         -> file count during scan, overall progress, stats
+#   -HAX src dst        -> extra flags reach rsync
+#   --dry-run src dst   -> the flag reaches rsync, nothing copied
+#   missing source      -> rsync's own error, nonzero exit
