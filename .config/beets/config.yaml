@@ -25,8 +25,19 @@ badfiles:
     check_on_import: no
 embedart:
     auto: no
+    ifempty: no
+# Take art only from the Cover Art Archive, by release ID: a true match.
+fetchart:
+    sources: coverart
 ftintitle:
     auto: no
+    keep_in_artist: yes
+# Several canonical genres per album, overwriting what is there.
+lastgenre:
+    auto: no
+    canonical: yes
+    count: 3
+    force: yes
 replaygain:
     auto: no
     backend: ffmpeg
