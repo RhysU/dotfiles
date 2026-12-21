@@ -26,6 +26,7 @@ badfiles:
 embedart:
     auto: no
     ifempty: no
+    maxwidth: 1000
 # Take art only from the Cover Art Archive, by release ID: a true match.
 fetchart:
     sources: [coverart]
