@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Copy files with rsync, reporting progress across the whole transfer
+set -euo pipefail
+
+usage() {
+  cat <<EOF
+Usage: ${0##*/} [-h] [RSYNC_ARG...] SOURCE... DEST
+
+Copy SOURCE to DEST with rsync, reporting overall progress and ETA.
+Scan the full tree first, so the percentage holds steady.
+Keep partial files, so rerunning resumes an interrupted transfer.
+
+Options:
+  -h    Show this help and exit
+EOF
+}
+
+[[ ${1-} != -h ]] || { usage; exit 0; }
+
+[[ $# -ge 2 ]] || { echo >&2 "${0##*/}: need a source and a destination"; exit 1; }
+
+exec rsync -aP -h --info=progress2,stats2,flist2 --no-inc-recursive "$@"
+
+# Quick reference:
+#   Copy hard links, ACLs, and xattrs too, if the destination keeps them:
+#     rsync-progress -HAX src/ dst/
+#   Start at once on a huge tree; percent drifts until the scan catches up:
+#     rsync -aP -h --info=progress2 src/ dst/
+#   Print one quiet line, for logs or tee:
+#     rsync -a --partial -h --info=progress2,name0 --no-inc-recursive src/ dst/
+#   Copy over SSH on another port:
+#     rsync-progress -e 'ssh -p 2222' src/ user@host:dst/
+#   Audit a finished copy by content, changing nothing:
+#     rsync -ac --dry-run --itemize-changes src/ dst/
+#   Move, removing each source once it lands:
+#     smv src/ dst/
+#   Confirm rsync is 3.1 or newer, as progress2 needs:
+#     rsync --version | head -1
+#   Copy the contents of src with src/; create dst/src with src.
+#   Run long transfers under tmux; rerun to resume a dead one.
