@@ -28,3 +28,21 @@ exec rsync -aP -h --info=progress2,stats2,flist2 --no-inc-recursive "$@"
 #   -HAX src dst        -> extra flags reach rsync
 #   --dry-run src dst   -> the flag reaches rsync, nothing copied
 #   missing source      -> rsync's own error, nonzero exit
+
+# Quick reference:
+#   Copy hard links, ACLs, and xattrs too, if the destination keeps them:
+#     rsync-progress -HAX src/ dst/
+#   Start at once on a huge tree; percent drifts until the scan catches up:
+#     rsync -aP -h --info=progress2 src/ dst/
+#   Print one quiet line, for logs or tee:
+#     rsync -a --partial -h --info=progress2,name0 --no-inc-recursive src/ dst/
+#   Copy over SSH on another port:
+#     rsync-progress -e 'ssh -p 2222' src/ user@host:dst/
+#   Audit a finished copy by content, changing nothing:
+#     rsync -ac --dry-run --itemize-changes src/ dst/
+#   Move, removing each source once it lands:
+#     smv src/ dst/
+#   Confirm rsync is 3.1 or newer, as progress2 needs:
+#     rsync --version | head -1
+#   Copy the contents of src with src/; create dst/src with src.
+#   Run long transfers under tmux; rerun to resume a dead one.
