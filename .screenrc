@@ -29,9 +29,8 @@ bind '/' eval "scrollback 0" "scrollback 25000"
 hardstatus alwayslastline
 backtick 100 65536 0 hostname
 backtick 101 0     0 screen-mem-usage
-backtick 102 65536 0 sh -c 'for w in $CC; do c=$w; done; echo " ${c##*/}"'
-backtick 103 3600  3600 date +%Z
-hardstatus string "%{=b}%{G}%{+r}%100`%{-r} %{b}%w %{G}%=%101` [%l]%102` %{+r}%C %A %103`%{-r}"
+backtick 102 3600  3600 date +%Z
+hardstatus string "%{=b}%{G}%{+r}%100`%{-r} %{b}%w %{G}%=%101` [%l] %{+r}%C %A %102`%{-r}"
 msgwait 1
 nonblock on
 shell $SHELL
