@@ -33,8 +33,13 @@ fetchart:
 ftintitle:
     auto: no
     keep_in_artist: yes
-# Unused: Last.fm refuses beets' lookups ("Pro Required").  Genres come from
-# MusicBrainz votes via ~/BeetHolding/tools/mbgenres.py and genreplan.py.
+# Genres follow MusicBrainz's curated genres, as its editors vote them,
+# with no tree of broader parents imposed.  An album keeps the genres with
+# at least a third of its top genre's votes, at most four.  A track adds
+# what its own recording carries beyond its album's, where two or more
+# editors agree and the genre has half its recording's top votes; six in
+# all.  Where MusicBrainz has nothing, the existing genre stands.  Last.fm,
+# which lastgenre needs, now refuses beets' lookups, so it stays off.
 lastgenre:
     auto: no
 replaygain:
