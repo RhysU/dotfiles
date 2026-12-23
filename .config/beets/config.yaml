@@ -15,21 +15,25 @@ import:
     write: yes
 item_fields:
     multidisc: 1 if disctotal > 1 else 0
+# Off on import: it bursts LRCLIB, which refuses it.
 lyrics:
     auto: no
     sources: [lrclib]
     synced: yes
-# Final clean-up plugins.  Every hook is off: each runs only when called,
-# never during an import or tag write.  See STATUS.txt for the order.
+# On import: check files, embed the fetched cover, measure ReplayGain.
+# The rest runs after an import, by BeetHolding/tools/postimport.sh:
+# genres, lyrics at one LRCLIB request per 3 s, the +12 dB gain cap,
+# guests into titles, junk frames.  Their plugin hooks stay off.
 badfiles:
-    check_on_import: no
+    check_on_import: yes
 embedart:
-    auto: no
+    auto: yes
     ifempty: no
     maxwidth: 1000
 # Take art only from the Cover Art Archive, by release ID: a true match.
 fetchart:
     sources: [coverart]
+# Off: it reads "&", "and" and "with" as featuring and mangles bands.
 ftintitle:
     auto: no
     keep_in_artist: yes
@@ -43,8 +47,10 @@ ftintitle:
 lastgenre:
     auto: no
 replaygain:
-    auto: no
+    auto: yes
     backend: ffmpeg
+# Off: they strip by field, where kept frames and comments were judged
+# one by one.
 scrub:
     auto: no
 zero:
